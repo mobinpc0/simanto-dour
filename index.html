@@ -99,7 +99,7 @@
     if (next >= sources.length) return start();   // game.js then shows the reload message
     var moved = false, timer;
     function move() { if (!moved) { moved = true; clearTimeout(timer); load(); } }
-    timer = setTimeout(move, 8000);
+    timer = setTimeout(move, next === sources.length - 1 ? 30000 : 4000);   // the last source waits longer for slow phones
     add(sources[next++], function () { clearTimeout(timer); if (window.THREE) start(); else move(); }, move);
   }
   load();
