@@ -165,9 +165,20 @@
     return { root, spin, body, legs, arms };
   }
 
+  // A drawing with a bright rim around it, so the character stands out from the background
+  const RIM = 7;
+  function rimmed(img, colour, extra) {
+    const cut = document.createElement('canvas'); cut.width = img.width; cut.height = img.height;
+    const c = cut.getContext('2d'); c.drawImage(img, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = colour; c.fillRect(0, 0, img.width, img.height);
+    return tex(img.width + RIM * 2, img.height + RIM * 2, q => {
+      for (let i = 0; i < 16; i++) q.drawImage(cut, RIM + Math.cos(i * Math.PI / 8) * RIM, RIM + Math.sin(i * Math.PI / 8) * RIM);
+      q.translate(RIM, RIM); q.drawImage(img, 0, 0); if (extra) extra(q);
+    });
+  }
+
   // The runner: the supplied drawings shown on a card that always turns toward the camera
   function artRunner() {
-    const HEIGHT = 2.15, root = group(scene), body = group(root);
+    const HEIGHT = 2.5, root = group(scene), body = group(root);
     const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
       new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, visible: false }));
     body.add(card);
@@ -184,8 +195,8 @@
     const load = (name, src, pts) => {
       const img = new Image();
       img.onload = () => {
-        const t = tex(img.width, img.height, q => { q.drawImage(img, 0, 0); if (pts) cuffs(q, pts); });
-        views[name] = { t, aspect: img.width / img.height };
+        const t = rimmed(img, '#fff8e1', pts && (q => cuffs(q, pts)));
+        views[name] = { t, aspect: (img.width + RIM * 2) / (img.height + RIM * 2) };
       };
       img.src = src;
     };
@@ -226,11 +237,41 @@
     window.ART.cheer.forEach((src, k) => {
       const img = new Image();
       img.onload = () => {
-        cheerFrames[k] = tex(img.width, img.height, q => q.drawImage(img, 0, 0));
-        cheers.forEach(c => c.scale.set(3 * img.width / img.height, 3, 1));
+        cheerFrames[k] = rimmed(img, '#ffd54a');
+        cheers.forEach(c => c.scale.set(3.8 * img.width / img.height, 3.8, 1));
       };
       img.src = src;
     });
+  }
+
+  // ---------- Speech bubbles ----------
+  const bubbleMats = {}, talk = new Map();
+  function bubbleMat(text) {
+    return bubbleMats[text] || (bubbleMats[text] = new THREE.SpriteMaterial({ depthTest: false, fog: false, map: tex(384, 144, q => {
+      q.fillStyle = '#fff6e6'; q.strokeStyle = '#14212b'; q.lineWidth = 8; q.lineJoin = 'round';
+      q.beginPath(); q.moveTo(24, 8); q.lineTo(360, 8); q.lineTo(376, 24); q.lineTo(376, 92); q.lineTo(360, 108); q.lineTo(220, 108);
+      q.lineTo(192, 138); q.lineTo(164, 108); q.lineTo(24, 108); q.lineTo(8, 92); q.lineTo(8, 24); q.closePath(); q.fill(); q.stroke();
+      q.fillStyle = '#14212b'; q.textAlign = 'center'; q.textBaseline = 'middle';
+      q.font = '700 58px "Noto Sans Bengali","Nirmala UI",sans-serif'; q.fillText(text, 192, 60, 340);
+    }) }));
+  }
+  function shout(who, text, time = 1.1) { talk.set(who, { text, until: clock + time }); }
+  const bubbles = [];
+  function bubble(i, who, x, y, z) {
+    const t = talk.get(who), b = bubbles[i] || (bubbles[i] = scene.add(new THREE.Sprite(bubbleMat('!'))) && scene.children[scene.children.length - 1]);
+    b.visible = !!t && t.until > clock && (mode === 'run' || mode === 'paused' || mode === 'caught');
+    if (!b.visible) return;
+    b.material = bubbleMat(t.text); b.position.set(x, y, z); const k = Math.max(1, Math.min(3.2, (camera.position.z - z) / 9)); b.scale.set(2.3 * k, 0.86 * k, 1); b.renderOrder = 10;   // stays readable far away
+  }
+  const CHEERS = ['দৌড়াও!', 'সাবাশ!', 'আরেকটু!', 'থেমো না!', 'পারবে!'];
+  function tap(e) {                                    // tap a character and they answer
+    const ray = new THREE.Raycaster(); ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera);
+    const hit = ray.intersectObjects([hero.card, cop.root, ...cheers.filter(c => c.visible)], true)[0];
+    if (!hit) return;
+    let o = hit.object; while (o !== hero.card && o !== cop.root && !cheers.includes(o)) o = o.parent;
+    if (o === hero.card) shout(hero, 'আমি থামব না!'); else if (o === cop.root) shout(cop, 'থামো!');
+    else { o.userData.hop = clock + 1.2; shout(o, CHEERS[Math.floor(Math.random() * CHEERS.length)], 1.4); }
+    tone(660, 990, 0.1, 'triangle', 0.05);
   }
 
   function pose(p, kind, t = 0) {
@@ -254,6 +295,7 @@
     }
   }
   const hero = artRunner(), cop = person();
+  cop.root.scale.setScalar(1.12);
   const siren = new THREE.PointLight('#4a86ff', 0, 9); scene.add(siren);
 
   // ---------- Obstacles. Front face sits at local z = 0, body extends to -z ----------
@@ -413,7 +455,7 @@
   let tries = store.get('tries'), best = store.get('best'), muted = !!store.get('muted');
   function reset() {
     [...(things || []), ...(chetonaList || [])].forEach(o => o.node && scene.remove(o.node));
-    buildCourse();
+    buildCourse(); talk.clear();
     dist = 0; lane = 1; px = 0; y = 0; vy = 0; grounded = true; roll = 0; rollNext = false; jumpNext = 0; speed = SPEED_START; chetona = 0; copZ = 2.3; cleared = 0; dodge = 0; alertMsg = null;
   }
   const percent = () => Math.max(0, Math.min(100, Math.floor(dist / COURSE * 100)));
@@ -456,6 +498,7 @@
   function finish(m) { mode = m; endT = clock; if (percent() > best) { best = percent(); store.set('best', best); } hud(); }
   function caught(type) {
     finish('caught');
+    talk.clear(); shout(cop, 'ধরেছি!', 1.6); shout(hero, 'ছাড়ো!', 1.6);
     playClip();
     jailed = false; report = `${SPEC[type].why} ${bn(percent())}% পর্যন্ত গিয়েছিল, চেতনা ${bn(chetona)}। সে এখন জেলে।`;
     say('হাতকড়া পড়ল!');
@@ -534,7 +577,9 @@
 
   // ---------- Defence: units react to the runner ----------
   const MOBILE = { car: 'গাড়ি পথ আটকাচ্ছে! সরুন', officer: 'বিজিবি সামনে আসছে! সরুন', spot: 'ড্রোন লক করেছে! সরুন' };
-  function warn(kind, text) { told[kind] = (told[kind] || 0) + 1; if (told[kind] <= 3) alertMsg = { text, until: clock + 0.9 }; }
+  function warn(kind, text) {
+    shout(hero, 'উফ!', 0.9); shout(cop, 'থামো!', 1.2); copZ = Math.min(copZ, 3.2);   // the guard closes in
+    told[kind] = (told[kind] || 0) + 1; if (told[kind] <= 3) alertMsg = { text, until: clock + 0.9 }; }
   function defend(dt) {
     const r = rows.find(q => q.end > dist);
     if (r) {
@@ -605,6 +650,7 @@
       if (c.d > dist + 1) break;
       if (!c.got && c.d > dist - 1 && Math.abs(px - laneX(c.lane)) < 1 && Math.abs(y + 0.9 - c.y) < 1.2) {
         c.got = true; chetona++; tone(980, 1480, 0.08, 'triangle', 0.05);
+        if (chetona % 10 === 0) shout(hero, `চেতনা ${bn(chetona)}!`, 1);
       }
     }
     const r = rows[cleared]; if (r && dist > r.end) cleared++;
@@ -778,11 +824,19 @@
       const map = cheerFrames[((calm ? 0 : Math.floor(clock / FRAME_TIME)) + i) % window.ART.cheer.length];
       c.visible = !!map;
       if (map && c.material.map !== map) { const first = !c.material.map; c.material.map = map; if (first) c.material.needsUpdate = true; }
-      c.position.set(x, 0.05, z);
+      const near = mode === 'run' && z > -24 && z < 1;            // she is passing: jump and call out
+      if (near && !c.userData.near) shout(c, CHEERS[(i + Math.floor(dist / 60)) % CHEERS.length], 1.5);
+      c.userData.near = near;
+      const hop = near || c.userData.hop > clock;
+      c.position.set(x * 0.92, 0.05 + (hop && !calm ? Math.abs(Math.sin(clock * 10 + i)) * 0.45 : 0), z);
       c.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
     });
     hero.root.rotation.y = Math.atan2(camera.position.x - hero.root.position.x, camera.position.z - hero.root.position.z);
     hero.shade.position.y = 0.02 - hero.root.position.y;
+    bubble(0, hero, hero.root.position.x + (mode === 'caught' ? 0.9 : 0.55), hero.root.position.y + (mode === 'caught' ? 3.3 : 2.95), hero.root.position.z);
+    bubble(1, cop, cop.root.position.x + (mode === 'caught' ? -1.2 : 0.3), 2.55, cop.root.position.z);
+    if (!cop.root.visible && bubbles[1]) bubbles[1].visible = false;
+    cheers.forEach((c, i) => { bubble(i + 2, c, c.position.x * 0.82, 4.35, c.position.z); if (!c.visible) bubbles[i + 2].visible = false; });
     renderer.render(scene, camera);
   }
   let quality = 0;
@@ -811,7 +865,7 @@
     touch.used = true;
     if (Math.abs(dx) > Math.abs(dy)) move(Math.sign(dx)); else if (dy < 0) jump(); else duck();
   });
-  addEventListener('pointerup', () => { touch = null; }); addEventListener('pointercancel', () => { touch = null; });
+  addEventListener('pointerup', e => { if (touch && !touch.used && mode === 'run') tap(e); touch = null; }); addEventListener('pointercancel', () => { touch = null; });
   addEventListener('contextmenu', e => e.preventDefault());
   function toggleMute() { muted = !muted; if (muted) stopClip(); store.set('muted', muted ? 1 : 0); $('wave').style.display = muted ? 'none' : ''; }
   $('wave').style.display = muted ? 'none' : '';
