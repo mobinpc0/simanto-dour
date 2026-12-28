@@ -80,8 +80,30 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="art.js"></script>
-<script src="game.js"></script>
+<script>
+// The 3D library comes from this site first; public CDNs are the backup if that fails or hangs.
+(function () {
+  var sources = ['three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js',
+    'https://unpkg.com/three@0.149.0/build/three.min.js'];
+  var next = 0, started = false;
+  function add(src, ok, fail) {
+    var s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = fail; document.body.appendChild(s);
+  }
+  function start() { if (!started) { started = true; add('game.js'); } }
+  function load() {
+    if (started) return;
+    if (next >= sources.length) return start();   // game.js then shows the reload message
+    var moved = false, timer;
+    function move() { if (!moved) { moved = true; clearTimeout(timer); load(); } }
+    timer = setTimeout(move, 8000);
+    add(sources[next++], function () { clearTimeout(timer); if (window.THREE) start(); else move(); }, move);
+  }
+  load();
+})();
+</script>
 </body>
 </html>

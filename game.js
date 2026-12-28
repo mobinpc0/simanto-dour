@@ -23,7 +23,10 @@
     $('panel').className = cls; $('panel').hidden = false; $('help').hidden = $('note').hidden = !btn || cls !== '';
   }
 
-  if (!window.THREE) { show('সীমান্ত দৌড়', '3D লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ দেখে পেজটা আবার লোড করুন।', ''); return; }
+  if (!window.THREE) {
+    show('সীমান্ত দৌড়', '3D লাইব্রেরি লোড হয়নি। আবার লোড করুন, অথবা ওপরের ⋯ মেনু থেকে Chrome-এ খুলুন।', 'আবার লোড করুন', 'error');
+    $('go').onclick = () => location.reload(); return;
+  }
   THREE.ColorManagement.legacyMode = false;
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }); }
