@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>সীমান্ত দৌড়</title>
+<style>
+  :root { --night:#0c1a24; --amber:#ffb84d; --red:#e8553a; --paper:#f3ead8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--night); color:var(--paper);
+    font-family:"Noto Sans Bengali","Nirmala UI","Kohinoor Bangla","Bangla Sangam MN",sans-serif;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  [hidden] { display:none !important; }
+
+  #hud { position:fixed; z-index:2; top:0; left:0; right:0; pointer-events:none;
+    padding:max(14px,env(safe-area-inset-top)) 18px 0; display:flex; align-items:center; gap:14px; }
+  #bar { flex:1; height:10px; border:2px solid var(--paper); position:relative; }
+  #fill { height:100%; width:0; background:var(--amber); }
+  #best { position:absolute; top:-6px; bottom:-6px; width:2px; background:var(--red); }
+  #pct { font-size:24px; font-weight:700; min-width:64px; text-align:right; }
+  #tries { font-size:15px; white-space:nowrap; }
+  #tools { display:flex; gap:8px; pointer-events:auto; }
+  #tools button { width:40px; height:40px; padding:9px; background:rgba(12,26,36,.7); color:var(--paper);
+    border:2px solid var(--paper); cursor:pointer; }
+  #tools svg { width:100%; height:100%; display:block; }
+
+  #panel { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:70px 20px 20px; background:rgba(8,17,24,.62); overflow:auto; }
+  h1 { font-size:clamp(38px,9vw,76px); line-height:1.25; margin:0; color:var(--amber); text-wrap:balance; }
+  #panel.caught h1 { color:var(--red); }
+  #msg { font-size:clamp(16px,2.6vw,20px); line-height:1.6; margin:6px 0 20px; max-width:34em; }
+  #go { font:inherit; font-size:21px; font-weight:700; padding:12px 34px; border:0; background:var(--amber);
+    color:#1b1206; cursor:pointer; }
+  #go:hover { background:#ffca78; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+  #help { margin-top:24px; display:grid; grid-template-columns:auto auto; gap:6px 18px; text-align:left; font-size:16px; }
+  #help b { color:var(--amber); }
+
+  #touch { position:fixed; left:0; right:0; bottom:0; display:none; justify-content:space-between;
+    padding:0 18px max(18px,env(safe-area-inset-bottom)); pointer-events:none; }
+  #touch span { padding:12px 22px; border:2px solid var(--paper); background:rgba(12,26,36,.6); font-weight:700; font-size:17px; }
+  @media (pointer:coarse) { #touch { display:flex; } }
+  @media (max-height:430px) { #help { margin-top:12px; font-size:14px; } #msg { margin-bottom:10px; } h1 { font-size:36px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="tries"></div>
+  <div id="bar"><div id="fill"></div><div id="best"></div></div>
+  <div id="pct"></div>
+  <div id="tools">
+    <button id="pause" aria-label="বিরতি"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
+    <button id="mute" aria-label="শব্দ চালু বা বন্ধ"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M1 7h4l6-5v16l-6-5H1z"/><path id="wave" d="M13 6q4 4 0 8M15 3q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  </div>
+</div>
+
+<div id="touch"><span>নিচু হও</span><span>লাফ</span></div>
+
+<div id="panel">
+  <h1 id="title"></h1>
+  <p id="msg"></p>
+  <button id="go"></button>
+  <div id="help">
+    <b>লাফ</b><span>Space বা ↑, ফোনে ডান পাশে চাপুন</span>
+    <b>ডাবল লাফ</b><span>শূন্যে থাকতে আবার লাফ দিন</span>
+    <b>নিচু হওয়া</b><span>↓ চেপে রাখুন, ফোনে বাঁ পাশে চেপে রাখুন</span>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

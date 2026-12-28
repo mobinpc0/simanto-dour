@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>সীমান্ত দৌড় 3D</title>
+<style>
+  :root { --ink:#14212b; --gold:#ffc53d; --red:#f0492e; --paper:#fff6e6; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#24465c; color:var(--paper);
+    font-family:"Noto Sans Bengali","Nirmala UI","Kohinoor Bangla","Bangla Sangam MN",sans-serif;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  [hidden] { display:none !important; }
+
+  #hud { position:fixed; z-index:2; top:0; left:0; right:0; pointer-events:none; display:flex; align-items:center; gap:10px;
+    padding:max(12px,env(safe-area-inset-top)) 14px 0; font-weight:700; }
+  .chip { background:var(--ink); height:42px; padding:0 14px; border-radius:8px; display:flex; align-items:center; gap:8px;
+    font-size:17px; white-space:nowrap; }
+  .chip b { color:var(--gold); }
+  #track { flex:1; min-width:0; }
+  #bar { flex:1; height:12px; border-radius:6px; background:#3a4f5e; position:relative; min-width:20px; }
+  #fill { height:100%; width:0; border-radius:6px; background:var(--gold); }
+  #best { position:absolute; top:-4px; bottom:-4px; width:3px; background:var(--red); }
+  #tools { display:flex; gap:8px; pointer-events:auto; }
+  #tools button { width:42px; height:42px; padding:11px; border:0; border-radius:8px; background:var(--ink); color:var(--paper); cursor:pointer; }
+  #tools svg { width:100%; height:100%; display:block; }
+
+  #hint { position:fixed; left:50%; top:24%; transform:translateX(-50%); background:var(--paper); color:var(--ink);
+    font-weight:700; font-size:24px; line-height:1.4; padding:8px 22px; border-radius:8px; white-space:nowrap; pointer-events:none; }
+
+  #panel { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
+    padding:70px 24px 24px clamp(24px,7vw,110px); overflow:auto;
+    background:linear-gradient(90deg,rgba(20,33,43,.9),rgba(20,33,43,.62) 45%,rgba(20,33,43,0) 75%); }
+  #panel > * { max-width:min(460px,46vw); }
+  h1 { font-size:clamp(36px,6vw,72px); line-height:1.25; margin:0; color:var(--gold); text-wrap:balance; }
+  #panel.caught h1 { color:#ff7a5f; }
+  #msg { font-size:18px; line-height:1.65; margin:6px 0 20px; }
+  #go { font:inherit; font-size:22px; font-weight:700; padding:12px 36px; border:0; border-radius:8px; background:var(--gold); color:var(--ink); cursor:pointer; }
+  #go:hover { background:#ffd673; }
+  #note { font-size:13px; opacity:.75; margin:12px 0 0; }
+  #panel.caught h1 { font-size:clamp(28px,4.4vw,52px); }
+  button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+  #help { margin-top:22px; display:grid; grid-template-columns:auto auto; gap:4px 18px; font-size:16px; }
+  #help b { color:var(--gold); }
+  @media (max-aspect-ratio:1/1) {
+    #panel { justify-content:flex-end; align-items:center; text-align:center; padding:70px 20px max(28px,env(safe-area-inset-bottom));
+      background:linear-gradient(0deg,rgba(20,33,43,.95) 35%,rgba(20,33,43,0) 75%); }
+    #panel > * { max-width:480px; }
+    #help { text-align:left; }
+  }
+  @media (max-width:480px) { .chip { padding:0 10px; font-size:15px; } #tries { display:none; } #hud { gap:6px; padding-left:10px; padding-right:10px; } }
+  @media (max-height:430px) { h1 { font-size:32px; } #msg { font-size:15px; margin-bottom:10px; } #help { margin-top:10px; font-size:14px; } #go { font-size:18px; padding:8px 28px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="chip" id="tries"></div>
+  <div class="chip" id="track"><div id="bar"><div id="fill"></div><div id="best"></div></div><span id="pct"></span></div>
+  <div class="chip"><b>চেতনা</b><span id="chetona"></span></div>
+  <div id="tools">
+    <button id="pause" aria-label="বিরতি"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button>
+    <button id="mute" aria-label="শব্দ চালু বা বন্ধ"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M1 7h4l6-5v16l-6-5H1z"/><path id="wave" d="M13 6q4 4 0 8M15 3q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  </div>
+</div>
+
+<div id="hint" hidden></div>
+
+<div id="panel">
+  <h1 id="title">সীমান্ত দৌড়</h1>
+  <p id="msg">লোড হচ্ছে…</p>
+  <button id="go" hidden></button>
+  <p id="note" hidden>কাল্পনিক ব্যঙ্গধর্মী গেম, বাস্তব ঘটনা নয়।</p>
+  <div id="help" hidden>
+    <b>পাশে সরা</b><span>← → অথবা পাশে সোয়াইপ</span>
+    <b>লাফ</b><span>↑ বা Space অথবা উপরে সোয়াইপ</span>
+    <b>নিচু হওয়া</b><span>↓ অথবা নিচে সোয়াইপ</span>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
