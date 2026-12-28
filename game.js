@@ -261,7 +261,7 @@
     const t = talk.get(who), b = bubbles[i] || (bubbles[i] = scene.add(new THREE.Sprite(bubbleMat('!'))) && scene.children[scene.children.length - 1]);
     b.visible = !!t && t.until > clock && (mode === 'run' || mode === 'paused' || mode === 'caught');
     if (!b.visible) return;
-    b.material = bubbleMat(t.text); b.position.set(x, y, z); const k = Math.max(1, Math.min(3.2, (camera.position.z - z) / 9)); b.scale.set(2.3 * k, 0.86 * k, 1); b.renderOrder = 10;   // stays readable far away
+    b.material = bubbleMat(t.text); b.position.set(x, y, z); const k = Math.max(1, Math.min(1.8, (camera.position.z - z) / 9)); b.scale.set(1.6 * k, 0.6 * k, 1); b.renderOrder = 10;   // stays readable far away
   }
   const CHEERS = ['দৌড়াও!', 'সাবাশ!', 'আরেকটু!', 'থেমো না!', 'পারবে!'];
   function tap(e) {                                    // tap a character and they answer
@@ -578,7 +578,6 @@
   // ---------- Defence: units react to the runner ----------
   const MOBILE = { car: 'গাড়ি পথ আটকাচ্ছে! সরুন', officer: 'বিজিবি সামনে আসছে! সরুন', spot: 'ড্রোন লক করেছে! সরুন' };
   function warn(kind, text) {
-    shout(hero, 'উফ!', 0.9); shout(cop, 'থামো!', 1.2); copZ = Math.min(copZ, 3.2);   // the guard closes in
     told[kind] = (told[kind] || 0) + 1; if (told[kind] <= 3) alertMsg = { text, until: clock + 0.9 }; }
   function defend(dt) {
     const r = rows.find(q => q.end > dist);
@@ -650,7 +649,6 @@
       if (c.d > dist + 1) break;
       if (!c.got && c.d > dist - 1 && Math.abs(px - laneX(c.lane)) < 1 && Math.abs(y + 0.9 - c.y) < 1.2) {
         c.got = true; chetona++; tone(980, 1480, 0.08, 'triangle', 0.05);
-        if (chetona % 10 === 0) shout(hero, `চেতনা ${bn(chetona)}!`, 1);
       }
     }
     const r = rows[cleared]; if (r && dist > r.end) cleared++;
@@ -825,7 +823,7 @@
       c.visible = !!map;
       if (map && c.material.map !== map) { const first = !c.material.map; c.material.map = map; if (first) c.material.needsUpdate = true; }
       const near = mode === 'run' && z > -24 && z < 1;            // she is passing: jump and call out
-      if (near && !c.userData.near) shout(c, CHEERS[(i + Math.floor(dist / 60)) % CHEERS.length], 1.5);
+      if (near && !c.userData.near) c.userData.hop = clock + 1.2;
       c.userData.near = near;
       const hop = near || c.userData.hop > clock;
       c.position.set(x * 0.92, 0.05 + (hop && !calm ? Math.abs(Math.sin(clock * 10 + i)) * 0.45 : 0), z);
